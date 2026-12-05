@@ -211,7 +211,7 @@ A comment in a slide moves you: corner, full screen, beside the words, or a spli
 
 One line, `accent: "#3b82f6"`, gives a deck its own colour, shaded for dark and light. On your website, decks wear your site's palette.
 
-`brand:` and `logo:` put your name and logo in the corner of every slide, so every frame of the video carries them.
+`brand:` and `logo:` put your name and logo in the corner of every slide, so every frame of the video carries them: one per theme if you like, and a slide can pick another with `<!-- logo: url -->`, or hide it with `<!-- logo: none -->`.
 
 ## 🔴 Record slide by slide
 

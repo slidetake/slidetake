@@ -7,8 +7,10 @@
 import {slugify, plainText, decodeEntities, attrsOf, splitOutsideFences} from './text.js';
 
 /**
- * @typedef {Record<string, string | string[]>} DeckSettings
- *   The frontmatter block, keys lowercased. "key:" followed by "- item" lines becomes a list.
+ * @typedef {string | string[] | {[key: string]: DeckValue}} DeckValue
+ * @typedef {Record<string, DeckValue>} DeckSettings
+ *   The frontmatter block, keys lowercased. "key:" followed by "- item" lines becomes a list, followed by
+ *   indented "key: value" lines a map (as does "{key: value, …}"), as for logo: with light, dark and variants.
  *
  * @typedef {object} Card
  * @property {string} id
@@ -18,6 +20,7 @@ import {slugify, plainText, decodeEntities, attrsOf, splitOutsideFences} from '.
  * @property {string|null} err
  * @property {string|null} camera     the slide's <!-- camera: … --> directive, e.g. "full, on"
  * @property {boolean} mapFirst      <!-- view: overview --> pulls back to the whole map first
+ * @property {string|null} [logo]    the slide's <!-- logo: … --> directive: a variant's name, none, or an image
  * @property {number} [autoslide]    reveal.js data-autoslide, in ms
  * @property {number|null} x
  * @property {number|null} y
@@ -58,6 +61,65 @@ export function cameraDirective(body){
   return m ? m[1].trim() : null;
 }
 
+/** <!-- logo: url --> → "url" @param {string} body */
+export function logoDirective(body){
+  const m = directiveText(body).match(/<!--\s*logo\s*:\s*([\s\S]*?)\s*-->/i);
+  return m ? m[1].trim() : null;
+}
+
+/** @param {string} v */
+const unquote = v=>v.trim().replace(/^["']|["']$/g, '');
+
+/** "{light: a.svg, dark: b.svg}" → a map; anything else stays text. @param {string} raw @returns {DeckValue} */
+function flowValue(raw){
+  const v = raw.trim();
+  if (!/^\{[\s\S]*\}$/.test(v)) return unquote(v);
+  /** @type {{[key: string]: DeckValue}} */
+  const map = {};
+  const parts = [];
+  let depth = 0, cur = '';
+  for (const ch of v.slice(1, -1)){
+    if (ch === '{') depth++;
+    if (ch === '}') depth--;
+    if (ch === ',' && !depth){ parts.push(cur); cur = ''; } else cur += ch;
+  }
+  parts.push(cur);
+  parts.forEach(p=>{
+    const m = p.trim().match(/^([A-Za-z_][\w-]*)\s*:\s*([\s\S]*)$/);
+    if (m) map[m[1].toLowerCase()] = flowValue(m[2]);
+  });
+  return map;
+}
+
+/**
+ * "key: value" lines, an indented block under an empty "key:" being its list or map.
+ * @param {string[]} lines @returns {{[key: string]: DeckValue}}
+ */
+function settingsMap(lines){
+  /** @type {{[key: string]: DeckValue}} */
+  const out = {};
+  for (let i = 0; i < lines.length; i++){
+    const m = lines[i].match(/^([A-Za-z_][\w-]*)\s*:\s*(.*)$/);
+    if (!m) continue;
+    const key = m[1].toLowerCase(), val = m[2].trim();
+    if (val !== ''){ out[key] = flowValue(val); continue; }
+    const block = [];
+    while (i + 1 < lines.length && /^(\s|-(\s|$)|$)/.test(lines[i + 1])) block.push(lines[++i]);
+    out[key] = settingsBlockValue(block);
+  }
+  return out;
+}
+
+/** An indented block: "- item" lines are a list, "key: value" lines a map. @param {string[]} lines @returns {DeckValue} */
+function settingsBlockValue(lines){
+  const real = lines.filter(l=>l.trim());
+  if (!real.length) return [];
+  const indent = Math.min(...real.map(l=>/** @type {RegExpMatchArray} */ (l.match(/^\s*/))[0].length));
+  const flat = real.map(l=>l.slice(indent));
+  if (/^-(\s|$)/.test(flat[0])) return flat.filter(l=>/^-\s+\S/.test(l)).map(l=>unquote(l.replace(/^-\s+/, '')));
+  return settingsMap(flat);
+}
+
 /**
  * Deck-wide settings from an optional frontmatter block at the very top (the same block Hugo and Jekyll
  * use, so their keys are simply ignored).
@@ -65,28 +127,16 @@ export function cameraDirective(body){
  * @returns {{deck: DeckSettings, body: string}}
  */
 export function parseDeckSettings(src){
-  /** @type {DeckSettings} */
-  const deck = {};
   const fm = src.match(/^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/);
-  if (!fm) return {deck, body: src};
-  /** @type {string|null} */
-  let listKey = null;
-  fm[1].split('\n').forEach(l=>{
-    const item = l.match(/^\s+-\s+(.*)$/);
-    if (item && listKey){ /** @type {string[]} */ (deck[listKey]).push(item[1].trim().replace(/^["']|["']$/g, '')); return; }
-    const m = l.match(/^([A-Za-z_][\w-]*)\s*:\s*(.*)$/);
-    if (!m){ listKey = null; return; }
-    const key = m[1].toLowerCase(), val = m[2].trim().replace(/^["']|["']$/g, '');
-    // "key:" with nothing after it starts a "- item" list
-    if (val === ''){ deck[key] = []; listKey = key; } else { deck[key] = val; listKey = null; }
-  });
-  return {deck, body: src.slice(fm[0].length)};
+  if (!fm) return {deck: {}, body: src};
+  return {deck: settingsMap(fm[1].split('\n')), body: src.slice(fm[0].length)};
 }
 
 /**
  * Frontmatter from a settings object, the reverse of parseDeckSettings: for hosts that hand over a page's
  * frontmatter as data (a Hugo page's .Params) separately from its markdown. Strings, numbers and booleans
- * become "key: value", lists of those become "- item" lists; anything else (nested maps) is left out.
+ * become "key: value", lists of those become "- item" lists, maps (logo: with light and dark) indented
+ * blocks; anything else (lists of maps) is left out.
  * @param {Record<string, unknown>} settings
  */
 export function settingsBlock(settings){
@@ -94,12 +144,21 @@ export function settingsBlock(settings){
   const plain = v=>typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean';
   /** @param {unknown} v */
   const line = v=>String(v).replace(/\s*\n\s*/g, ' ');
-  const lines = [];
-  for (const [k, v] of Object.entries(settings || {})){
-    if (!/^[A-Za-z_][\w-]*$/.test(k)) continue;
-    if (plain(v)) lines.push(k + ': ' + line(v));
-    else if (Array.isArray(v) && v.every(plain)){ lines.push(k + ':'); v.forEach(x=>lines.push('  - ' + line(x))); }
-  }
+  /** @param {Record<string, unknown>} map @param {string} pad @returns {string[]} */
+  const block = (map, pad)=>{
+    const lines = [];
+    for (const [k, v] of Object.entries(map || {})){
+      if (!/^[A-Za-z_][\w-]*$/.test(k)) continue;
+      if (plain(v)) lines.push(pad + k + ': ' + line(v));
+      else if (Array.isArray(v) && v.every(plain)){ lines.push(pad + k + ':'); v.forEach(x=>lines.push(pad + '  - ' + line(x))); }
+      else if (v && typeof v === 'object' && !Array.isArray(v)){
+        const inner = block(/** @type {Record<string, unknown>} */ (v), pad + '  ');
+        if (inner.length) lines.push(pad + k + ':', ...inner);
+      }
+    }
+    return lines;
+  };
+  const lines = block(settings, '');
   return lines.length ? '---\n' + lines.join('\n') + '\n---\n' : '';
 }
 
@@ -231,7 +290,7 @@ export function parseDeck(src, {render = md=>({html: md, err: null})} = {}){
       const title = s.title || plainText((body.split('\n').find(l=>l.trim()) || 'Intro').slice(0, 48));
       s.id = uniqueId(s.explicitId || slugify(title));
       const {html, err} = render(body);
-      add({id: s.id, parent, title, html, err, camera: cameraDirective(body), mapFirst: mapDirective(body)});
+      add({id: s.id, parent, title, html, err, camera: cameraDirective(body), mapFirst: mapDirective(body), logo: logoDirective(body)});
       stack.push(s);
     });
     return 0;
@@ -251,6 +310,7 @@ export function parseDeck(src, {render = md=>({html: md, err: null})} = {}){
       if (err) errs++;
       add({
         id, parent, title, html, err, camera: meta.camera || cameraDirective(body), mapFirst: mapDirective(body),
+        logo: meta.logo || logoDirective(body),
         x: meta.x !== undefined ? parseFloat(meta.x) : null,
         y: meta.y !== undefined ? parseFloat(meta.y) : null
       });
@@ -276,7 +336,7 @@ export function parseDeck(src, {render = md=>({html: md, err: null})} = {}){
       const id = uniqueId(slugify(title));
       const {html, err} = render(body);
       if (err) errs++;
-      return add({id, parent, title, html, err, camera: cameraDirective(body), mapFirst: mapDirective(body),
+      return add({id, parent, title, html, err, camera: cameraDirective(body), mapFirst: mapDirective(body), logo: logoDirective(body),
         autoslide: parseInt(slide.attrs['data-autoslide'], 10) || 0});
     }
     /** @type {{body: string, attrs: Record<string,string>}[][]} */

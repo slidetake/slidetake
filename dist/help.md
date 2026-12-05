@@ -146,13 +146,35 @@ mode: light           ← open in light mode
 format: portrait      ← a 9:16 deck, for Shorts and Reels
 brand: example.com    ← top-right corner text
 brand_style: chip     ← the brand as a pill
-logo: https://…/l.png ← image beside it
+logo: https://…/l.png ← image beside it, or one per theme
 base: https://…/deck/ ← where images live
 site: https://…/      ← where /images live
 ---
 ```
 
 `accent` is one colour; Slidetake makes it bright for dark mode and deep enough to read on white for light mode, and uses it for text accents, lines, charts and diagrams. Camera and recording settings are in [step 4](#4-record-a-video).
+
+### Your logo, per theme and slide
+
+`logo:` can be one image for both themes, or one for each, with named variants:
+
+```yaml
+logo:
+  light: /img/logo-light.svg   ← on light slides
+  dark: /img/logo-dark.svg     ← on dark slides
+  variants:
+    url: { light: /img/url-light.svg, dark: /img/url-dark.svg }
+```
+
+A comment in a slide picks one for that slide only:
+
+```md
+<!-- logo: url -->           ← a variant
+<!-- logo: none -->          ← no logo
+<!-- logo: /img/other.svg --> ← an image of its own
+```
+
+A slide without one shows the deck's logo. The logo changes as you enter a slide, never on a timer, so every take of a slide, retakes included, shows the same one, and the theme switch (**L**) swaps light and dark at once.
 
 ### Decks from elsewhere
 

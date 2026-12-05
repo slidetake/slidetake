@@ -717,6 +717,8 @@
   #brand .st-mark .logo{width:24px;height:24px;fill:var(--accent);}
   #brand .st-mark .word > span{color:var(--accent);}
   #brand img{height:40px;width:auto;display:block;}
+  /* every logo the deck can show is here; the slide's shows, in the theme's version (logo: light / dark) */
+  #brand img[hidden], body[data-mode="light"] #brand img.on-dark, body:not([data-mode="light"]) #brand img.on-light{display:none;}
   /* optional accent chip, as on the decks' title slides (brand_style: chip); plain text is the default */
   #brand .chip{display:inline-block;padding:5px 22px;border-radius:30px;color:#fff;font-family:var(--body);
     font-size:15px;font-weight:600;letter-spacing:.01em;text-shadow:none;
