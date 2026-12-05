@@ -53,6 +53,7 @@ The complete list, one line each. Press → to walk it, **O** for the map.
 | **Dark and light** (L) | follows the reader, or your site |
 | **`accent:`** | one colour, shaded for both modes, charts and diagrams included |
 | **`brand:` and `logo:`** | your name on every frame |
+| **A logo per theme and slide** | light and dark versions, and `<!-- logo: url -->` for a title or closing slide: the same in every take |
 | **Site colours** | embedded decks wear your site's palette and header |
 
 ## 🔴 Record slide by slide

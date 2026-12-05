@@ -9,6 +9,7 @@ import SHORT_MD from '../examples/portrait.md';
 import SHOWCASE_MD from '../examples/showcase.md';
 import {slugify, escapeHtml, attrsOf, parseDuration, fmtTime, fmtLength} from './core/text.js';
 import {parseDeck as parseDeckCore, cameraDirective, mapDirective, settingsBlock} from './core/parse.js';
+import {deckLogo, slideLogo, deckLogos} from './core/logo.js';
 import {CORNERS, clampPipSize, applyPreset, cameraPresets, stepsFor} from './core/steps.js';
 import {normalizeSource, shortLink} from './core/source.js';
 import {encodeDeck, decodeDeck, parseHash, deckHash} from './core/share.js';
@@ -128,19 +129,25 @@ function markName(body){
 
 const isPortrait = ()=>/^(portrait|vertical|9:16)$/i.test(String(deck.format || '').trim());
 function applyDeckSettings(){
-  const name = deck.brand || '', logo = deck.logo || '';
+  const name = typeof deck.brand === 'string' ? deck.brand : '';
   const chip = /^chip$/i.test(deck.brand_style || '');
+  // every logo the deck can show is in the corner from the start, all but the slide's hidden, so they load
+  // with the deck and a slide's swap is instant; the theme picks light or dark by CSS
+  logoSet = deckLogo(deck.logo);
+  const img = (c, src, mode)=>'<img alt="" data-logo="' + escapeHtml(c.key) + '"' + (mode ? ' class="on-' + mode + '"' : '') + ' src="' + escapeHtml(src) + '">';
+  const imgs = deckLogos(logoSet, [...nodes.values()].map(n=>n.logo))
+    .map(c=>c.light === c.dark ? img(c, c.light, '') : img(c, c.light, 'light') + img(c, c.dark, 'dark')).join('');
   // brand: slidetake is Slidetake's own mark, the logo and the two-tone name, as in the header
   const html = /^slidetake$/i.test(name)
     ? '<span class="st-mark">' + LOGO + '<span class="word">Slide<span>take</span></span></span>'
-    : (logo ? '<img alt="" src="'+escapeHtml(logo)+'">' : '') + (name ? '<span' + (chip ? ' class="chip"' : '') + '>'+escapeHtml(name)+'</span>' : '');
+    : imgs + (name ? '<span' + (chip ? ' class="chip"' : '') + '>'+escapeHtml(name)+'</span>' : '');
   if (brandEl.dataset.html !== html){
     brandEl.dataset.html = html;
     brandEl.innerHTML = html;
-    const img = brandEl.querySelector('img');
-    if (img) img.onload = img.onerror = ()=>refocus(true);
+    // a slide is placed clear of the logo, so it moves once the logo it shows has its size
+    brandEl.querySelectorAll('img').forEach(i=>{ i.onload = i.onerror = ()=>{ if (!i.hidden) refocus(true); }; });
   }
-  brandEl.hidden = !html;
+  showSlideLogo(currentId);
   // format: portrait — a 9:16 deck for Shorts and Reels: the stage, the recording and the camera layouts turn
   const wasPortrait = document.body.classList.contains('portrait');
   document.body.classList.toggle('portrait', isPortrait());
@@ -150,6 +157,19 @@ function applyDeckSettings(){
   document.title = deck.title || 'Slidetake';
   applyColors();
   applyMode();
+}
+
+// The slide's logo (<!-- logo: url -->, none, or the deck's), shown as the slide is entered, before the camera
+// moves to it: never on a timer, so every take of a slide shows the same one. The corner hides when it holds
+// nothing.
+let logoSet = deckLogo('');
+function showSlideLogo(id){
+  const n = id ? nodes.get(id) : null;
+  const pick = slideLogo(logoSet, n ? n.logo : null);
+  const key = pick ? pick.key : '';
+  let shown = false;
+  brandEl.querySelectorAll('img[data-logo]').forEach(i=>{ i.hidden = i.dataset.logo !== key; shown = shown || !i.hidden; });
+  brandEl.hidden = !shown && !brandEl.querySelector(':scope > span');
 }
 
 // ---------- colours ----------
@@ -250,6 +270,8 @@ function toggleMode(){
   applyMode();
   // charts and diagrams are drawn for one mode; redraw them for the other
   if (world.querySelector('.echarts-container, .diagram.d2, .diagram.dot')) rebuild(true);
+  // a logo drawn for each theme can differ in width, and slides are placed clear of it
+  else if (brandEl.querySelector('img.on-light:not([hidden])')) refocus(true);
 }
 
 // ---------- camera layouts ----------
@@ -1583,6 +1605,7 @@ function navigate(id, instant, atLastStep){
   const arriving = id !== currentId;
   if (arriving) arrivedFrom = currentId;
   currentId = id;
+  if (arriving) showSlideLogo(id);
   clearTimeout(mapTimer); mapTimer = null;
   if (arriving && layoutMode === 'focus' && !instant && !reduceMotion){
     // start a touch small, then settle while it fades in
@@ -1655,6 +1678,7 @@ function overview(){
   leaveSlide();
   clearTimeout(autoTimer);
   currentId = null;
+  showSlideLogo(null);
   applyPipState();
   updateActivePath();
   updateMinimap();

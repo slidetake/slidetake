@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {parseDeck, parseDeckSettings, slideTitle, cameraDirective, settingsBlock} from '../src/core/parse.js';
+import {parseDeck, parseDeckSettings, slideTitle, cameraDirective, logoDirective, settingsBlock} from '../src/core/parse.js';
 
 const tree = nodes=>[...nodes.values()].map(n=>[n.id, n.parent]);
 
@@ -117,7 +117,7 @@ test('settingsBlock: frontmatter data from a host round-trips through the parser
   assert.equal(deck.duration, '14m');
   assert.equal(deck.draft, 'true');
   assert.deepEqual(deck.related, ['[a](b)', 'c']);
-  assert.equal(deck.nested, undefined);
+  assert.deepEqual(deck.nested, {x: '1'});
   assert.equal(settingsBlock({}), '');
 });
 
@@ -126,4 +126,40 @@ test('HTML in a heading is styling: the card keeps a clean title and id', ()=>{
   const first = [...nodes.values()][0];
   assert.equal(first.id, 'slidetake');
   assert.equal(first.title, 'Slidetake');
+});
+
+test('frontmatter: an indented block or {…} under a key is a map, as for logo:', ()=>{
+  const {deck} = parseDeckSettings([
+    '---', 'brand: example.com', 'logo:', '  light: /img/l.svg', '  dark: "/img/d.svg"', '  variants:',
+    '    url: { light: /img/url-l.svg, dark: https://x.com/url-d.svg }', '    mono: /img/mono.svg',
+    '    Name:', '      light: /img/n.svg', 'tags:', '- a', '- b', 'title: T', '---', '# Root', ''].join('\n'));
+  assert.equal(deck.brand, 'example.com');
+  assert.deepEqual(deck.logo, {light: '/img/l.svg', dark: '/img/d.svg', variants: {
+    url: {light: '/img/url-l.svg', dark: 'https://x.com/url-d.svg'}, mono: '/img/mono.svg', name: {light: '/img/n.svg'}}});
+  assert.deepEqual(deck.tags, ['a', 'b']);
+  assert.equal(deck.title, 'T');
+  // a quoted {…} is text
+  assert.equal(parseDeckSettings('---\ntitle: "{x}"\n---\n').deck.title, '{x}');
+  // today's one image is still a string
+  assert.equal(parseDeckSettings('---\nlogo: /l.png\n---\n').deck.logo, '/l.png');
+});
+
+test('settingsBlock: a host’s nested logo map round-trips', ()=>{
+  const logo = {light: '/l.svg', dark: '/d.svg', variants: {url: {light: '/u-l.svg', dark: '/u-d.svg'}, mono: '/m.svg'}};
+  const {deck} = parseDeckSettings(settingsBlock({brand: 'x', logo}));
+  assert.deepEqual(deck.logo, logo);
+  assert.equal(deck.brand, 'x');
+});
+
+test('logo directive: per slide, in every deck format, not inside code', ()=>{
+  assert.equal(logoDirective('# A\n<!-- logo: url -->\n'), 'url');
+  assert.equal(logoDirective('<!--logo:none-->'), 'none');
+  assert.equal(logoDirective('`<!-- logo: url -->`'), null);
+  assert.equal(logoDirective('```md\n<!-- logo: url -->\n```'), null);
+  const h = parseDeck('<!-- logo: url -->\n# Title\n\n## Middle\n\n## End\n<!-- logo: /img/end.svg -->\n').nodes;
+  assert.deepEqual([...h.values()].map(n=>n.logo), ['url', null, '/img/end.svg']);
+  const r = parseDeck('# One\n<!-- logo: none -->\n---\n# Two\n--\n# Three\n<!-- logo: url -->\n').nodes;
+  assert.deepEqual([...r.values()].map(n=>n.logo), ['none', null, 'url']);
+  const l = parseDeck('---\nlogo: url\n---\n# One\n+++\n# Two\n<!-- logo: none -->\n').nodes;
+  assert.deepEqual([...l.values()].map(n=>n.logo), ['url', 'none']);
 });

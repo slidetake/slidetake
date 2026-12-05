@@ -12,6 +12,18 @@ package can notice. Tests, CI and tooling do not belong here.
 
 ## [Unreleased]
 
+### Added
+
+- A deck's logo can differ by theme and by slide. `logo:` takes `light:` and
+  `dark:` images, which follow the theme and switch with it, and named
+  `variants:`; a slide picks one with `<!-- logo: url -->`, hides it with
+  `<!-- logo: none -->`, or names an image of its own. A slide without the
+  comment shows the deck's logo. The logo changes as a slide is entered, never
+  on a timer, so every take of a slide, a retake too, shows the same one and
+  takes cut together cleanly. `logo: /img/l.png` works as before.
+- A site that hands a deck's frontmatter over as data (a Hugo page's
+  `.Params`) can pass such a `logo:` map too.
+
 ## [0.5.9] - 2026-11-08
 
 ### Changed
