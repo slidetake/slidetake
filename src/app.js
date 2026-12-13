@@ -344,21 +344,27 @@ function computePipState(){
     st.corner = st.corner.includes('left') ? st.corner.replace('left', 'right') : st.corner.replace('right', 'left');
   return st;
 }
-function applyPipState(){
-  if (layoutHold) return;
-  const first = (!pipEl.hidden && pipEl.offsetWidth) ? pipEl.getBoundingClientRect() : null;
-  const st = pipState = computePipState();
+// the camera's layout as it stands now: its state, and whether its box shows
+function pipLayout(){
+  const st = computePipState();
   // the overview and a map moment show the map, not the words around you: the camera waits in its corner
   if (st.behind && (!currentId || mapTimer)){ st.full = false; st.behind = false; }
   const valid = CORNERS.includes(st.corner);
-  // (a message showing in the box keeps its class through a re-layout: fullscreen, resizing, a new slide)
   // the camera behind the slide shows even while the camera is off: an empty frame, so the layout reads
   // (a reader's viewer, which can't record, has no camera to turn on: there the slide is just its card)
   const empty = RECORDING_UI && cameraOff && !!st.behind && !st.off;
+  return {st, valid, empty, hidden: !valid || st.off || (cameraOff && !empty)};
+}
+function applyPipState(){
+  if (layoutHold) return;
+  const first = (!pipEl.hidden && pipEl.offsetWidth) ? pipEl.getBoundingClientRect() : null;
+  const {st, valid, empty, hidden} = pipLayout();
+  pipState = st;
+  // (a message showing in the box keeps its class through a re-layout: fullscreen, resizing, a new slide)
   pipEl.className = valid ? [st.corner, st.circle && 'circle', cameraStream && 'live', st.mirror && 'mirror', st.full && 'full', st.behind && 'behind', empty && 'empty', pipEl.classList.contains('msg') && 'msg'].filter(Boolean).join(' ') : '';
   // (full sets its own size: an important or inline width here would pin the box before it can glide)
   pipEl.style.width = st.full ? '' : st.size + '%';
-  pipEl.hidden = !valid || st.off || (cameraOff && !empty);
+  pipEl.hidden = hidden;
   stageWrap.dataset.pip = pipEl.hidden || st.full ? 'none' : st.corner;
   // behind: the camera fills the frame under the slides, so the stage's own background steps aside
   stageWrap.classList.toggle('cam-behind', !pipEl.hidden && !!st.behind);
@@ -532,9 +538,12 @@ function fitCamOverlay(){
 new ResizeObserver(()=>{ if (camPlace) fitCamOverlay(); }).observe(stageWrap);
 
 // where the PIP box will be once its CSS transition finishes, in stage coordinates
+// (fitPip: a layout not yet on screen to place the slides clear of, as a split holds while the card fades in over it)
+/** @type {ReturnType<typeof pipLayout>|null} */
+let fitPip = null;
 function pipRect(){
-  const st = pipState;
-  if (!st || pipEl.hidden || st.full) return null;
+  const st = fitPip ? fitPip.st : pipState;
+  if (!st || (fitPip ? fitPip.hidden : pipEl.hidden) || st.full) return null;
   const vw = stage.clientWidth, vh = stage.clientHeight, m = 16;
   const w = vw * st.size / 100, h = st.circle ? w : w * 9/16;
   const x0 = st.corner.includes('left') ? m : vw - m - w;
@@ -1638,7 +1647,10 @@ let layoutHold = false, layoutFade = null;
 function splitIn(st){ return !!(st.behind && st.place && !st.off && (RECORDING_UI || !cameraOff)); }
 function fadeLayout(id, fromSplit){
   if (fromSplit){
-    focusOn(id, true);
+    // the split stays on screen while the card fades in, but the card is placed for the layout that follows it,
+    // clear of the camera's corner: placed for the split (no box in a corner) it sat under the camera once it got there
+    fitPip = pipLayout();
+    try { focusOn(id, true); } finally { fitPip = null; }
     // the canvas kept out of sight can come back painted as it was, at another scale (text the wrong size): repaint it
     world.style.display = 'none'; void world.offsetWidth; world.style.display = '';
   }

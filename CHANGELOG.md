@@ -12,6 +12,16 @@ package can notice. Tests, CI and tooling do not belong here.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-13
+
+### Fixed
+
+- Leaving a slide with the camera behind it (`behind`, `behind solid`,
+  `behind bottom`…) for a slide with the camera in its corner, the card filled
+  the whole frame and ended up under the camera once the camera reached its
+  corner. The card is now placed clear of the corner it fades in beside, going
+  forward and going back.
+
 ## [0.6.0] - 2026-12-05
 
 ### Added
