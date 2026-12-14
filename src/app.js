@@ -2392,13 +2392,25 @@ async function reattachCapture(b){
   await b.track.applyConstraints(outputSize(b.quality)).catch(e=>console.warn('Slidetake: the recording size was refused', e));
   await nextFrame();
 }
+// The size the share asks for. Once this tab is shared, Chrome no longer makes the window fullscreen for it:
+// the page goes fullscreen within the tab, at the size the share was started with, fitted to the screen.
+// Started without one, that was the page's shape as it was, so a 16:9 frame inside it lost a strip at the top
+// and bottom and Chrome's grey filled the sides. Asking for the frame's shape, at least as large as the screen
+// (Chrome shrinks it to fit, never enlarges it), makes the page the frame's shape and as large as fits.
+// The recorded size is still set afterwards, by outputSize.
+function shareSize(q){
+  const t = turned(q, isPortrait()), aspect = t.w / t.h;
+  const sw = screen.width || t.w, sh = screen.height || t.h;
+  const w = Math.max(t.w, sw, Math.ceil(sh * aspect)), h = Math.round(w / aspect);
+  return {width:{max:w}, height:{max:h}, aspectRatio:{max:aspect}, frameRate:FPS};
+}
 // called from the Start click, before anything else: sharing the tab needs that click
 async function beginBrowserCapture(){
   const b = browserRecording();
   if (!b.ok) throw new Error(b.why);
   const quality = QUALITIES.find(q=>q.name === recQuality.value) || b.quality;
   setRecFrame(true);   // the frame must exist (and be capturable) before the capture is cut to it
-  const display = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:FPS}, audio:false,
+  const display = await navigator.mediaDevices.getDisplayMedia({video:shareSize(quality), audio:false,
     preferCurrentTab:true, selfBrowserSurface:'include', surfaceSwitching:'exclude', monitorTypeSurfaces:'exclude'});
   const track = display.getVideoTracks()[0];
   const stopAll = ()=>display.getTracks().forEach(t=>t.stop());
