@@ -5074,13 +5074,19 @@ write -&gt; present -&gt; record
     await b.track.applyConstraints(outputSize(b.quality)).catch((e) => console.warn("Slidetake: the recording size was refused", e));
     await nextFrame();
   }
+  function shareSize(q) {
+    const t = turned(q, isPortrait()), aspect = t.w / t.h;
+    const sw = screen.width || t.w, sh = screen.height || t.h;
+    const w = Math.max(t.w, sw, Math.ceil(sh * aspect)), h = Math.round(w / aspect);
+    return { width: { max: w }, height: { max: h }, aspectRatio: { max: aspect }, frameRate: FPS };
+  }
   async function beginBrowserCapture() {
     const b = browserRecording();
     if (!b.ok) throw new Error(b.why);
     const quality = QUALITIES.find((q) => q.name === recQuality.value) || b.quality;
     setRecFrame(true);
     const display = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: FPS },
+      video: shareSize(quality),
       audio: false,
       preferCurrentTab: true,
       selfBrowserSurface: "include",

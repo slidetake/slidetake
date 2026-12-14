@@ -12,6 +12,17 @@ package can notice. Tests, CI and tooling do not belong here.
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-14
+
+### Fixed
+
+- Recording in Chrome, the slides used only part of the screen once the tab
+  was shared: Chrome's grey at the sides and black strips above and below the
+  frame. Chrome no longer makes the window fullscreen for a shared tab, and
+  keeps the page at the shape it had when sharing started. The share now asks
+  for the frame's shape (16:9, or 9:16 for a portrait deck), so the frame fills
+  the screen as far as that shape allows. The recorded size is unchanged.
+
 ## [0.6.1] - 2026-12-13
 
 ### Fixed
