@@ -265,23 +265,21 @@
     font-family:var(--mono);font-size:10px;color:var(--text-muted);overflow-wrap:anywhere;
     letter-spacing:.06em;margin-bottom:8px;text-transform:uppercase;
   }
-  /* an inline logo (logo_position: inline): the card's header row, top right, level with the breadcrumb and
-     title; they wrap short of it (--card-logo-w is its width), so a long title never runs under it */
-  .node .card-logo{position:absolute;top:16px;right:18px;height:38px;z-index:3;pointer-events:none;display:flex;align-items:center;}
-  /* it keeps one size on screen: drawn for a full card, and smaller (--card-logo-scale) on a card zoomed in further,
-     centred on the breadcrumb and title row */
-  .node .card-logo img{height:calc(38px * var(--card-logo-scale, 1));width:auto;display:block;}
+  /* an inline logo (logo_position: inline): the card's header row, top right, level with the breadcrumb and title.
+     Its slot (--card-logo-slot) is set for the screen's size, and the breadcrumb and title wrap short of it (the slot
+     times the logo's shape), so a long title never runs under it and never reflows from slide to slide. In the slot
+     the logo is the corner logo's size on screen (--card-logo-h, set as the camera zooms), centred on the row. */
+  /* (the slot is centred where a 38px one would be, 16px down: a taller slot on a small screen stays on the row) */
+  .node .card-logo{position:absolute;top:calc(35px - var(--card-logo-slot, 38px) / 2);right:18px;height:var(--card-logo-slot, 38px);z-index:3;pointer-events:none;display:flex;align-items:center;}
+  .node .card-logo img{height:var(--card-logo-h, 38px);width:auto;display:block;}
   body[data-mode="light"] .node .card-logo img.on-dark, body:not([data-mode="light"]) .node .card-logo img.on-light{display:none;}
   .node.logo-inline > .crumb,
-  .node.logo-inline > .body > :is(h1,h2,h3,h4,h5,h6):first-child{padding-right:calc(var(--card-logo-w, 112px) + 16px);}
+  .node.logo-inline > .body > :is(h1,h2,h3,h4,h5,h6):first-child{padding-right:calc(var(--card-logo-slot, 38px) * var(--card-logo-aspect, 4) + 16px);}
   /* image cards: beside a portrait image the logo is at the text column's right; over a 16:9 one, on the shade */
   .node.img-portrait .card-logo{right:calc(var(--img-w) + 26px);}
-  .node.img-landscape .card-logo{top:10px;}
+  .node.img-landscape .card-logo{top:calc(29px - var(--card-logo-slot, 38px) / 2);}
   .node.img-overlay.logo-inline > .crumb,
-  .node.img-overlay.logo-inline > .body > :is(h1,h2,h3,h4,h5,h6):first-child{padding-right:0;right:calc(var(--card-logo-w, 112px) + 34px);}
-  /* a portrait deck draws text 1.8× as large, and the logo with it */
-  body.portrait .node .card-logo{zoom:1.8;top:calc(16px / 1.8);right:calc(18px / 1.8);}
-  body.portrait .node.logo-inline > .crumb{padding-right:calc(var(--card-logo-w, 112px) * 1.8 + 16px);}
+  .node.img-overlay.logo-inline > .body > :is(h1,h2,h3,h4,h5,h6):first-child{padding-right:0;right:calc(var(--card-logo-slot, 38px) * var(--card-logo-aspect, 4) + 34px);}
   .node .body h1,.node .body h2,.node .body h3,.node .body h4,.node .body h5,.node .body h6{
     font-family:var(--display);color:var(--text);margin:0 0 8px;line-height:1.25;
   }

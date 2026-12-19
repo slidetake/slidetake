@@ -79,16 +79,26 @@ export function logoPlace(deckPosition, directive){
 }
 
 /**
- * How much an inline logo is scaled in its card so it shows at one size on screen, whatever the card's zoom. The
- * logo is drawn for a full 16:9 card (the widest, at the smallest zoom); a card with less in it is zoomed in
- * further, and its logo is drawn that much smaller, so both show it at the same size. Never larger than drawn: the
- * room the title leaves it is for that size, and a deck pulled back to its overview shrinks it with the cards.
- * @param {number} zoom the camera's zoom now @param {number} fullZoom the zoom a full card gets on this screen
+ * The height an inline logo keeps beside the title, in card pixels: room for the corner logo's height on screen at
+ * the zoom a full 16:9 card gets on this screen (the least a card is zoomed), and never less than the 38px header
+ * row. Set once per screen size, so the title never reflows as slides change.
+ * @param {number} fullZoom @param {number} cornerHeight the corner logo's height on screen, in pixels
  * @returns {number}
  */
-export function cardLogoScale(zoom, fullZoom){
-  if (!(zoom > 0) || !(fullZoom > 0)) return 1;
-  return Math.min(1, fullZoom / zoom);
+export function cardLogoSlot(fullZoom, cornerHeight){
+  if (!(fullZoom > 0) || !(cornerHeight > 0)) return 38;
+  return Math.max(38, Math.ceil(cornerHeight / fullZoom));
+}
+
+/**
+ * An inline logo's height in its card, in card pixels, at the camera's zoom: the corner logo's height on screen, so
+ * the logo is the same size inline and in the corner on every slide, but never taller than its slot (a card zoomed
+ * out further than a full card, or the overview, shows it smaller with the cards).
+ * @param {number} zoom @param {number} slot from cardLogoSlot @param {number} cornerHeight @returns {number}
+ */
+export function cardLogoHeight(zoom, slot, cornerHeight){
+  if (!(zoom > 0) || !(cornerHeight > 0)) return slot;
+  return Math.min(slot, cornerHeight / zoom);
 }
 
 /** A directive that names an image rather than a variant: a path or an address. @param {string} d */

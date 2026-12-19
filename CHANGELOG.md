@@ -12,6 +12,16 @@ package can notice. Tests, CI and tooling do not belong here.
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-20
+
+### Fixed
+
+- An inline logo is the same size on screen as the corner logo (40px), on
+  every slide and at any window size, so moving between a slide with its logo
+  in the corner and one with it inline no longer changes its size. It had been
+  about 15% larger at 1600×900. The room beside the title is set for the
+  window's size, so text never reflows from slide to slide.
+
 ## [0.7.1] - 2026-12-20
 
 ### Fixed
