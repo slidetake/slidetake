@@ -8,6 +8,10 @@
 // and a slide picks one with <!-- logo: url -->, hides it with <!-- logo: none -->, or names an image
 // of its own. A slide without the comment shows the deck's logo: what a slide shows never depends on the
 // slide before it, so every take of a slide, a retake too, carries the same logo.
+//
+// Where it sits: in the screen's corner, outside the card (the default), or inline, in the card's header row,
+// top right, beside the breadcrumb and title, so the card keeps its full size. logo_position: inline sets it
+// for the deck; a slide adds inline or corner to its comment: <!-- logo: inline -->, <!-- logo: url, corner -->.
 
 /** @typedef {{light: string, dark: string}} LogoPair  one image per theme, the same twice when there is one */
 /** @typedef {{main: LogoPair|null, variants: Record<string, LogoPair>}} DeckLogo */
@@ -40,6 +44,40 @@ export function deckLogo(setting){
   return {main: pair(setting), variants};
 }
 
+/** @typedef {'corner'|'inline'} LogoPlace */
+
+/** A placement word, or null. @param {unknown} v @returns {LogoPlace|null} */
+function place(v){
+  const w = text(v).toLowerCase();
+  if (/^inline$/.test(w)) return 'inline';
+  if (/^corner$/.test(w)) return 'corner';
+  return null;
+}
+
+/**
+ * A slide's <!-- logo: … --> split into what it shows and where: "url, inline" → {pick: "url", place: "inline"}.
+ * The placement word comes first or last, after a comma or a space; alone, it keeps the deck's logo.
+ * @param {string|null|undefined} directive @returns {{pick: string, place: LogoPlace|null}}
+ */
+export function splitLogoDirective(directive){
+  const d = (directive || '').trim();
+  const alone = place(d);
+  if (alone) return {pick: '', place: alone};
+  const last = d.match(/^(.*?)[\s,]+([A-Za-z]+)$/);
+  if (last && place(last[2])) return {pick: last[1].trim(), place: place(last[2])};
+  const first = d.match(/^([A-Za-z]+)[\s,]+(.*)$/);
+  if (first && place(first[1])) return {pick: first[2].trim(), place: place(first[1])};
+  return {pick: d, place: null};
+}
+
+/**
+ * Where a slide's logo sits: the slide's own word, else the deck's logo_position:, else the corner.
+ * @param {unknown} deckPosition the deck's logo_position: @param {string|null|undefined} directive @returns {LogoPlace}
+ */
+export function logoPlace(deckPosition, directive){
+  return splitLogoDirective(directive).place || place(deckPosition) || 'corner';
+}
+
 /** A directive that names an image rather than a variant: a path or an address. @param {string} d */
 const isImage = d=>/[/.:]/.test(d);
 
@@ -49,7 +87,7 @@ const isImage = d=>/[/.:]/.test(d);
  * @param {DeckLogo} logo @param {string|null|undefined} directive @returns {LogoChoice|null}
  */
 export function slideLogo(logo, directive){
-  const d = (directive || '').trim();
+  const d = splitLogoDirective(directive).pick;
   const main = logo.main ? {key: 'main', ...logo.main} : null;
   if (!d || /^(default|main)$/i.test(d)) return main;
   if (/^(none|off|hide|hidden)$/i.test(d)) return null;

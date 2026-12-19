@@ -9,7 +9,7 @@ import SHORT_MD from '../examples/portrait.md';
 import SHOWCASE_MD from '../examples/showcase.md';
 import {slugify, escapeHtml, attrsOf, parseDuration, fmtTime, fmtLength} from './core/text.js';
 import {parseDeck as parseDeckCore, cameraDirective, mapDirective, settingsBlock} from './core/parse.js';
-import {deckLogo, slideLogo, deckLogos} from './core/logo.js';
+import {deckLogo, slideLogo, deckLogos, logoPlace} from './core/logo.js';
 import {CORNERS, clampPipSize, applyPreset, cameraPresets, stepsFor} from './core/steps.js';
 import {normalizeSource, shortLink} from './core/source.js';
 import {encodeDeck, decodeDeck, parseHash, deckHash} from './core/share.js';
@@ -166,10 +166,36 @@ let logoSet = deckLogo('');
 function showSlideLogo(id){
   const n = id ? nodes.get(id) : null;
   const pick = slideLogo(logoSet, n ? n.logo : null);
-  const key = pick ? pick.key : '';
+  // an inline logo is in the card's header, so the corner shows none and the card keeps its full size; when the
+  // camera is behind the slide the card steps aside, and the corner shows the logo as it always has
+  const corner = !!pick && (logoPlace(deck.logo_position, n ? n.logo : null) === 'corner' || cameraSplit());
+  const key = corner && pick ? pick.key : '';
   let shown = false;
   brandEl.querySelectorAll('img[data-logo]').forEach(i=>{ i.hidden = i.dataset.logo !== key; shown = shown || !i.hidden; });
   brandEl.hidden = !shown && !brandEl.querySelector(':scope > span');
+}
+
+// An inline logo (logo_position: inline, or <!-- logo: inline -->) sits in the card's header row, top right,
+// in both themes' versions; the theme shows one by CSS, as in the corner. Nothing for a corner logo or none.
+function cameraSplit(){ const {st, hidden} = pipLayout(); return !hidden && !!st.behind && !!st.place; }
+function cardLogoHtml(n){
+  const pick = slideLogo(logoSet, n.logo);
+  if (!pick || logoPlace(deck.logo_position, n.logo) !== 'inline') return '';
+  const img = (src, mode)=>'<img alt="" src="' + escapeHtml(src) + '"' + (mode ? ' class="on-' + mode + '"' : '') + '>';
+  return '<div class="card-logo" aria-hidden="true">' +
+    (pick.light === pick.dark ? img(pick.light, '') : img(pick.light, 'light') + img(pick.dark, 'dark')) + '</div>';
+}
+// the breadcrumb and title keep clear of the logo by its width: the wider of its two versions, so the card's
+// text wraps the same in both themes. True when it changed, as it does once the images have their size.
+function fitCardLogo(el){
+  const box = el.querySelector(':scope > .card-logo');
+  if (!box) return false;
+  const h = parseFloat(getComputedStyle(box).height) || 38;
+  const w = Math.ceil(Math.max(0, ...[...box.querySelectorAll('img')].map(i=>i.naturalWidth && i.naturalHeight ? h * i.naturalWidth / i.naturalHeight : 0)));
+  const v = (w || h * 4) + 'px';
+  if (el.style.getPropertyValue('--card-logo-w') === v) return false;
+  el.style.setProperty('--card-logo-w', v);
+  return true;
 }
 
 // ---------- colours ----------
@@ -422,6 +448,7 @@ function renderCamOverlay(place){
   camPlace = place;
   stageWrap.dataset.place = place;
   camOverlay.innerHTML = '';
+  if (!!was !== !!place) showSlideLogo(currentId);
   const n = place && nodes.get(currentId);
   // (a re-read deck has its cards before they're built: the overlay comes back once they are)
   if (!n || !n.el){ camChartsFor = null; return; }
@@ -1249,7 +1276,9 @@ function build(){
     el.tabIndex = 0;
     el.dataset.id = n.id;
     const crumb = n.parent ? breadcrumbPath(n.id).slice(0,-1).map(id=>nodes.get(id).title).join(' / ') : '';
-    el.innerHTML =
+    const logo = cardLogoHtml(n);
+    if (logo) el.classList.add('logo-inline');
+    el.innerHTML = logo +
       (crumb ? '<div class="crumb">'+escapeHtml(crumb)+'</div>' : '') +
       '<div class="body">'+n.html+'</div>' +
       (n.err ? '<div class="err-badge">!</div>' : '');
@@ -1281,6 +1310,10 @@ function build(){
     el.addEventListener('keydown', e=>{ if (e.key === 'Enter' && e.target === el) navigate(n.id); });
     world.appendChild(el);
     n.el = el;
+    if (logo){
+      fitCardLogo(el);
+      el.querySelectorAll('.card-logo img').forEach(i=>{ if (!i.complete) i.addEventListener('load', ()=>{ if (fitCardLogo(el)) relayoutSoon(); }, {once:true}); });
+    }
     // cards that aren't the current slide show their finished state
     applyFragments(n, n.frags.length);
   });

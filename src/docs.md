@@ -174,6 +174,16 @@ A comment in a slide picks one for that slide only:
 <!-- logo: /img/other.svg --> ← an image of its own
 ```
 
+Or put the logo inside the card, top right in its header row, beside the breadcrumb and title. The card keeps its full size, as it does with no logo, and a long title wraps short of the logo:
+
+```md
+logo_position: inline              ← every slide, in the top block
+<!-- logo: inline -->              ← one slide
+<!-- logo: url, corner -->         ← a variant, in the corner, in an inline deck
+```
+
+When the camera is behind a slide, the card steps aside and its logo shows in the corner.
+
 A slide without one shows the deck's logo. The logo changes as you enter a slide, never on a timer, so every take of a slide, retakes included, shows the same one, and the theme switch (**L**) swaps light and dark at once.
 
 ### Decks from elsewhere
