@@ -12,6 +12,15 @@ package can notice. Tests, CI and tooling do not belong here.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-20
+
+### Fixed
+
+- An inline logo (`logo_position: inline`) keeps one size on screen, the size
+  it has on a full chart slide. On a card with little in it, which the camera
+  zooms in on further, it had grown with the text, to about twice that size.
+  It stays top right, centred on the breadcrumb and title row.
+
 ## [0.7.0] - 2026-12-20
 
 ### Added
