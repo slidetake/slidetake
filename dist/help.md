@@ -79,7 +79,7 @@ Paste this into any AI and change the first line:
 Write a Slidetake deck about <topic>, a 10-minute talk.
 Follow https://slidetake.com/llms.txt.
 A # title card, then 4–6 ## sections of 1–3 ### cards.
-<!-- steps --> before lists; a ```dot or ```d2 diagram
+<!-- steps --> before lists and tables; a ```dot or ```d2 diagram
 where a picture helps. Reply with one markdown block.
 ```
 
@@ -112,7 +112,7 @@ Plain markdown, and the layout follows from what's on the card. [See every one i
 
 | Write | Get |
 |---|---|
-| `<!-- steps -->` | what follows, one press each, to the end of the card or a `<!-- steps: off -->` |
+| `<!-- steps -->` | what follows, one press each (a list item or table row at a time), to the end of the card or a `<!-- steps: off -->` |
 | ` ```dot `, ` ```d2 ` | a Graphviz or D2 diagram, in the deck's colours |
 | ` ```echarts ` with JSON options | a chart, in the deck's colours |
 | ` ```svg ` | an SVG drawing: `currentColor` and `var(--text)`, `var(--accent)` follow dark and light |
