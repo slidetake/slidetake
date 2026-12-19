@@ -54,6 +54,7 @@ The complete list, one line each. Press → to walk it, **O** for the map.
 | **`accent:`** | one colour, shaded for both modes, charts and diagrams included |
 | **`brand:` and `logo:`** | your name on every frame |
 | **A logo per theme and slide** | light and dark versions, and `<!-- logo: url -->` for a title or closing slide: the same in every take |
+| **A logo inside the card** | `logo_position: inline` puts it top right in each card's header, so the card keeps its full size |
 | **Site colours** | embedded decks wear your site's palette and header |
 
 ## 🔴 Record slide by slide

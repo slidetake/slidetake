@@ -12,6 +12,19 @@ package can notice. Tests, CI and tooling do not belong here.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-20
+
+### Added
+
+- The logo can sit inside the card, top right in its header row, level with
+  the breadcrumb and title: `logo_position: inline` for the deck, or
+  `<!-- logo: inline -->` on a slide (`<!-- logo: url, inline -->` with a
+  variant). The card keeps its full size, as with `<!-- logo: none -->`, the
+  title wraps short of the logo, and the light and dark versions follow the
+  theme. When the camera is behind a slide the card steps aside, so its logo
+  shows in the corner. `<!-- logo: url, corner -->` keeps a slide's logo in the
+  corner in an inline deck. Decks without either stay as they were.
+
 ## [0.6.3] - 2026-12-19
 
 ### Changed

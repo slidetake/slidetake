@@ -25,6 +25,7 @@ Slidetake runs in the browser at https://slidetake.com, on your own computer wit
 - An optional frontmatter block sets deck options: title, brand, duration (e.g. 10m), pip, camera, accent (the deck's colour; Slidetake's own is green), format: portrait (a 9:16 deck and video for Shorts and Reels; behind top/bottom are halves, left/right go below; keep slides to a few short lines).
 - `<!-- view: full -->` makes a card a frame for a big image or a chart (16:9, or 9:16 in a portrait deck), without the camera unless the card asks for it.
 - `<!-- camera: full, on -->` inside a slide steps the presenter's camera (words: on, off, full, behind = full frame camera with the content beside the person on a half see-through card (left by default, or right/top/bottom; solid = split screen, clear = no card); only on that slide), a size like 30%, a corner, flip, circle, mirror); `<!-- view: overview -->` pulls back to the map first.
+- `logo:` in frontmatter is an image or {light, dark, variants}; `<!-- logo: url -->` picks a variant on a slide, `<!-- logo: none -->` hides it. `logo_position: inline` (or `<!-- logo: inline -->` on one slide) puts the logo top right inside the card's header so the card keeps its full size; `<!-- logo: url, corner -->` keeps one slide's logo in the screen corner.
 
 ## Writing a good deck (for an AI asked to make one)
 

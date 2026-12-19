@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {deckLogo, slideLogo, deckLogos} from '../src/core/logo.js';
+import {deckLogo, slideLogo, deckLogos, splitLogoDirective, logoPlace} from '../src/core/logo.js';
 import {parseDeck} from '../src/core/parse.js';
 
 const logo = deckLogo({light: '/l.svg', dark: '/d.svg', variants: {url: {light: '/u-l.svg', dark: '/u-d.svg'}, mono: '/m.svg', Half: {dark: '/h-d.svg'}}});
@@ -49,4 +49,32 @@ test('a deck: the same slide always gets the same logo, whatever came before it'
   const backward = ['end', 'quiet', 'middle', 'title'].map(pick).reverse();
   assert.deepEqual(forward, ['variant:url', 'main', 'none', 'variant:url']);
   assert.deepEqual(backward, forward);
+});
+
+test('logo placement: the corner by default, inline by the deck or by the slide', ()=>{
+  assert.deepEqual(splitLogoDirective('url, inline'), {pick: 'url', place: 'inline'});
+  assert.deepEqual(splitLogoDirective('inline url'), {pick: 'url', place: 'inline'});
+  assert.deepEqual(splitLogoDirective('INLINE'), {pick: '', place: 'inline'});
+  assert.deepEqual(splitLogoDirective('url corner'), {pick: 'url', place: 'corner'});
+  assert.deepEqual(splitLogoDirective('/img/x.svg, inline'), {pick: '/img/x.svg', place: 'inline'});
+  assert.deepEqual(splitLogoDirective('url'), {pick: 'url', place: null});
+  assert.deepEqual(splitLogoDirective(null), {pick: '', place: null});
+  // existing decks: no logo_position and no placement word keep the corner
+  assert.equal(logoPlace(undefined, null), 'corner');
+  assert.equal(logoPlace(undefined, 'url'), 'corner');
+  assert.equal(logoPlace('', 'none'), 'corner');
+  assert.equal(logoPlace('inline', null), 'inline');
+  assert.equal(logoPlace(' Inline ', 'url'), 'inline');
+  assert.equal(logoPlace('inline', 'url, corner'), 'corner');
+  assert.equal(logoPlace(undefined, 'inline'), 'inline');
+  assert.equal(logoPlace('nonsense', null), 'corner');
+});
+
+test('a placement word picks no logo of its own: the deck\'s, or the variant beside it', ()=>{
+  assert.equal(/** @type {any} */ (slideLogo(logo, 'inline')).key, 'main');
+  assert.equal(/** @type {any} */ (slideLogo(logo, 'url, inline')).key, 'variant:url');
+  assert.equal(/** @type {any} */ (slideLogo(logo, 'corner url')).key, 'variant:url');
+  assert.equal(slideLogo(logo, 'none inline'), null);
+  assert.deepEqual(deckLogos(logo, ['inline', 'url corner', '/x.svg inline']).map(c=>c.key),
+    ['main', 'variant:url', 'variant:mono', 'variant:half', 'src:/x.svg']);
 });
