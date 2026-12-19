@@ -12,6 +12,14 @@ package can notice. Tests, CI and tooling do not belong here.
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-19
+
+### Changed
+
+- A table after `<!-- steps -->` reveals one row per press, as a list reveals
+  one item per press. Its header row shows from the start, and a row waiting
+  its turn leaves no empty gridlines. It had appeared whole, in one press.
+
 ## [0.6.2] - 2026-12-14
 
 ### Fixed

@@ -833,7 +833,8 @@ function youtubeCommand(fig, func){
 }
 
 // <!-- steps --> reveals what follows it one press at a time, to the end of the card or a <!-- steps: off -->:
-// a list one item per press, anything else (a paragraph, a quote, a table, a diagram) as one press
+// a list one item per press, a table one body row per press (its header up at once), anything else
+// (a paragraph, a quote, a diagram) as one press
 function applyStepsComments(root){
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
   const found = [];
@@ -843,6 +844,7 @@ function applyStepsComments(root){
       if (next.nodeType === 8 && /^\s*steps\s*:\s*off\s*$/i.test(next.data)) break;
       if (next.nodeType !== 1 || next.classList.contains('fragment')) continue;
       if (/^(UL|OL)$/.test(next.tagName)) next.querySelectorAll(':scope > li').forEach(li=>li.classList.add('fragment', 'fade-up'));
+      else if (next.tagName === 'TABLE') next.querySelectorAll(':scope > tbody > tr').forEach(tr=>tr.classList.add('fragment', 'fade-up'));
       else next.classList.add('fragment', 'fade-up');
     }
   });

@@ -19,7 +19,7 @@ Paragraphs, **bold**, *italic*, `code`, [links](https://slidetake.com) and lists
 
 ### Steps
 
-Put `<!-- steps -->` before a list and it reveals one item per press. Everything after it on the card steps too, so a closing line waits its turn:
+Put `<!-- steps -->` before a list and it reveals one item per press (a table, one row per press). Everything after it on the card steps too, so a closing line waits its turn:
 
 <!-- steps -->
 - First, the problem
@@ -36,6 +36,17 @@ Put `<!-- steps -->` before a list and it reveals one item per press. Everything
 |---|---:|---:|
 | Starter | ₹0 | 1 |
 | Team | ₹499 | 10 |
+
+### Stepped table
+
+After `<!-- steps -->` a table keeps its header and reveals one row per press:
+
+<!-- steps -->
+| Take | Length | Kept |
+|---|---:|:---:|
+| First | 4:12 | |
+| Second | 3:48 | |
+| Third | 3:31 | ✓ |
 
 ### Code
 

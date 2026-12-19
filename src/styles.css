@@ -280,6 +280,10 @@
   .node .body img{max-width:100%;border-radius:4px;}
   .node .body table{border-collapse:collapse;font-size:12px;margin:0 0 10px;}
   .node .body th,.node .body td{border:1px solid var(--panel-line);padding:3px 7px;}
+  /* a row waiting its turn under <!-- steps --> leaves no empty gridlines: its cells' borders are clear until it shows
+     (in a collapsed table a shown neighbour's border wins the edge they share, so the shown rows stay closed) */
+  .node .body tr.fragment > :is(th,td){transition:border-color .45s ease;}
+  .node .body tr.fragment:not(.visible) > :is(th,td){border-color:transparent;}
   .node .body code{
     font-family:var(--mono);background:var(--code-bg);border:1px solid var(--panel-line);
     padding:1px 5px;border-radius:4px;font-size:12px;color:var(--accent-teal);
@@ -623,7 +627,7 @@
      as scale(3) as its width, or it shrinks the whole card to fit */
   div.node.measuring [data-gsap]{transform:none !important;}
   /* arriving at or leaving a slide snaps its fragments; only steps within the slide animate */
-  div.node.snap .fragment{transition:none !important;}
+  div.node.snap :is(.fragment, tr.fragment > *){transition:none !important;}
   .node .body iframe{max-width:100%;border:0;border-radius:6px;background:#fff;}
   .node .diagram{background:#f8fafc;border:1px solid var(--panel-line);border-radius:8px;padding:12px;margin:0 0 10px;overflow:auto;}
   .node .diagram svg{display:block;width:100%;height:auto;max-height:640px;}
