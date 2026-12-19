@@ -9,7 +9,7 @@ import SHORT_MD from '../examples/portrait.md';
 import SHOWCASE_MD from '../examples/showcase.md';
 import {slugify, escapeHtml, attrsOf, parseDuration, fmtTime, fmtLength} from './core/text.js';
 import {parseDeck as parseDeckCore, cameraDirective, mapDirective, settingsBlock} from './core/parse.js';
-import {deckLogo, slideLogo, deckLogos, logoPlace, cardLogoScale} from './core/logo.js';
+import {deckLogo, slideLogo, deckLogos, logoPlace, cardLogoSlot, cardLogoHeight} from './core/logo.js';
 import {CORNERS, clampPipSize, applyPreset, cameraPresets, stepsFor} from './core/steps.js';
 import {normalizeSource, shortLink} from './core/source.js';
 import {encodeDeck, decodeDeck, parseHash, deckHash} from './core/share.js';
@@ -72,8 +72,6 @@ let currentId = null;
 const LAYOUTS = ['focus', 'path', 'radial', 'tree'];
 let layoutMode = 'path';
 let presenting = false;
-// the zoom a full 16:9 card (9:16 in a portrait deck) gets in the safe area as it is now; set as a slide is aimed at
-let fullCardZoom = 0;
 let deck = {};           // settings from the deck's frontmatter: brand, logo, pip, pip_size, pip_shape, title
 // global camera switch (◉ Camera / C): when off, camera comments are ignored, camera-only steps are
 // skipped and slides get the whole screen, except a slide with the camera behind it, which keeps its layout over
@@ -187,17 +185,36 @@ function cardLogoHtml(n){
   return '<div class="card-logo" aria-hidden="true">' +
     (pick.light === pick.dark ? img(pick.light, '') : img(pick.light, 'light') + img(pick.dark, 'dark')) + '</div>';
 }
-// the breadcrumb and title keep clear of the logo by its width: the wider of its two versions, so the card's
-// text wraps the same in both themes. True when it changed, as it does once the images have their size.
+// the breadcrumb and title keep clear of the logo: its slot's height (--card-logo-slot) times its shape, the wider
+// of its two versions, so the card's text wraps the same in both themes. True when the shape changed, as it does
+// once the images have their size.
 function fitCardLogo(el){
   const box = el.querySelector(':scope > .card-logo');
   if (!box) return false;
-  // the room is for the logo at its largest, as drawn on a full card, so text never moves as the camera zooms
-  const h = 38;
-  const w = Math.ceil(Math.max(0, ...[...box.querySelectorAll('img')].map(i=>i.naturalWidth && i.naturalHeight ? h * i.naturalWidth / i.naturalHeight : 0)));
-  const v = (w || h * 4) + 'px';
-  if (el.style.getPropertyValue('--card-logo-w') === v) return false;
-  el.style.setProperty('--card-logo-w', v);
+  const aspect = Math.max(0, ...[...box.querySelectorAll('img')].map(i=>i.naturalWidth && i.naturalHeight ? i.naturalWidth / i.naturalHeight : 0));
+  const v = (aspect || 4).toFixed(4);
+  if (el.style.getPropertyValue('--card-logo-aspect') === v) return false;
+  el.style.setProperty('--card-logo-aspect', v);
+  return true;
+}
+// The corner logo's height on screen (its CSS, 40px), and the slot an inline logo keeps beside the title: room for
+// that height at the zoom a full card gets on this screen, with no camera or logo in the way. It changes only with
+// the screen's size, never from slide to slide. True when it changed.
+function cornerLogoHeight(){
+  const i = brandEl.querySelector('img');
+  return (i && parseFloat(getComputedStyle(i).height)) || 40;
+}
+let logoSlot = 38, cornerH = 40;
+function updateLogoSlot(){
+  const vw = stage.clientWidth, vh = stage.clientHeight;
+  if (!vw || !vh) return false;
+  const [w, h] = isPortrait() ? [BLEED_H, 960] : [XWIDE_W, BLEED_H];
+  const full = slideFill * Math.min((vw - 32) / w, (vh - (presenting ? 40 : 130)) / h);
+  cornerH = cornerLogoHeight();
+  const slot = cardLogoSlot(full, cornerH);
+  if (slot === logoSlot && world.style.getPropertyValue('--card-logo-slot')) return false;
+  logoSlot = slot;
+  world.style.setProperty('--card-logo-slot', slot + 'px');
   return true;
 }
 
@@ -1269,6 +1286,7 @@ function layoutFocus(){
 // ---------- render ----------
 function build(){
   buildGen++;
+  updateLogoSlot();
   if (window.echarts) world.querySelectorAll('.echarts-container').forEach(d=>{ const c = echarts.getInstanceByDom(d); if (c) c.dispose(); });
   world.querySelectorAll('div.node').forEach(el=>el.remove());
   const totalLeaves = computeTopology();
@@ -1379,8 +1397,8 @@ function breadcrumbPath(id){
 function applyCamera(){
   const vw = stage.clientWidth, vh = stage.clientHeight;
   world.style.transform = 'translate('+vw/2+'px,'+vh/2+'px) scale('+cam.zoom+') translate('+(-cam.x)+'px,'+(-cam.y)+'px)';
-  // an inline logo keeps one size on screen as the camera zooms: the size it has on a full card
-  world.style.setProperty('--card-logo-scale', cardLogoScale(cam.zoom, fullCardZoom).toFixed(4));
+  // an inline logo is the corner logo's size on screen, whatever the camera's zoom
+  world.style.setProperty('--card-logo-h', cardLogoHeight(cam.zoom, logoSlot, cornerH).toFixed(2) + 'px');
   updateMinimapViewport();
 }
 
@@ -1463,7 +1481,6 @@ function focusOn(id, instant){
   const peers = order.filter(x=>sectionOf(x) === sec && !nodes.get(x).visual).map(x=>{ const m = nodes.get(x); return fitInSafe(m._w, m._h, slideFill).zoom; }).sort((a, b)=>a - b);
   const steady = peers.length ? peers[Math.floor((peers.length - 1) / 2)] : f.zoom;
   const zoom = Math.max(0.2, Math.min(5, f.zoom, steady));
-  fullCardZoom = Math.max(0.2, Math.min(5, isPortrait() ? fitInSafe(BLEED_H, 960, slideFill).zoom : fitInSafe(XWIDE_W, BLEED_H, slideFill).zoom));
   flyTo(Object.assign(aimAt(n.cx, n.cy, f, zoom), {zoom}), instant);
 }
 
@@ -1900,6 +1917,8 @@ function clampZoom(z){ return Math.max(0.04, Math.min(5, z)); }
 function setSlideFill(f){
   slideFill = Math.round(Math.max(SLIDE_FILL_MIN, Math.min(SLIDE_FILL_MAX, f)) * 100) / 100;
   save('slidetake:slideSize', slideFill);
+  // smaller slides need a taller slot for an inline logo to stay the corner logo's size
+  if (updateLogoSlot() && world.querySelector('.card-logo')){ nodes.forEach(sizeCard); position(); }
   if (currentId) focusOn(currentId);
 }
 // +/- resize the slide when one is selected, and zoom the map in the overview
@@ -3822,6 +3841,8 @@ new ResizeObserver(()=>{
   const size = stage.clientWidth + 'x' + stage.clientHeight;
   if (size === lastSize) return;
   lastSize = size;
+  // a new screen size can need a taller slot for an inline logo: the cards are measured again around it
+  if (updateLogoSlot() && world.querySelector('.card-logo')){ nodes.forEach(sizeCard); position(); }
   applyCamera();
   refocus(true);
 }).observe(stage);

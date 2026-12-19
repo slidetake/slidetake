@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {deckLogo, slideLogo, deckLogos, splitLogoDirective, logoPlace, cardLogoScale} from '../src/core/logo.js';
+import {deckLogo, slideLogo, deckLogos, splitLogoDirective, logoPlace, cardLogoSlot, cardLogoHeight} from '../src/core/logo.js';
 import {parseDeck} from '../src/core/parse.js';
 
 const logo = deckLogo({light: '/l.svg', dark: '/d.svg', variants: {url: {light: '/u-l.svg', dark: '/u-d.svg'}, mono: '/m.svg', Half: {dark: '/h-d.svg'}}});
@@ -79,18 +79,24 @@ test('a placement word picks no logo of its own: the deck\'s, or the variant bes
     ['main', 'variant:url', 'variant:mono', 'variant:half', 'src:/x.svg']);
 });
 
-test('an inline logo shows at one size on screen, on a sparse card and a dense one', ()=>{
-  const full = 1.216;   // a full 16:9 card at 1600×900
-  const onScreen = (/** @type {number} */ zoom)=>38 * cardLogoScale(zoom, full) * zoom;
-  // a dense card (a chart, a long table) at the full card's zoom: drawn as is
-  assert.equal(cardLogoScale(full, full), 1);
-  // a sparse card (a short table) zoomed in twice as far: drawn half as large, so the same on screen
-  assert.equal(cardLogoScale(full * 2, full), 0.5);
-  for (const zoom of [full, 1.6, 2.4, 3.5]) assert.ok(Math.abs(onScreen(zoom) - 38 * full) < 1e-9);
-  // never larger than drawn (the title's room is for that size): a taller card, the overview
-  assert.equal(cardLogoScale(0.9, full), 1);
-  assert.equal(cardLogoScale(0.1, full), 1);
-  // before any slide is aimed at
-  assert.equal(cardLogoScale(1.5, 0), 1);
-  assert.equal(cardLogoScale(0, 1.2), 1);
+test('an inline logo is the corner logo\'s height on screen, on a sparse card and a dense one', ()=>{
+  const corner = 40;                       // #brand img, on screen
+  const full = 1.216;                      // a full 16:9 card at 1600×900
+  const slot = cardLogoSlot(full, corner);
+  assert.equal(slot, 38);                  // 40 / 1.216 = 32.9: the header row's 38px is room enough
+  const onScreen = (/** @type {number} */ zoom)=>cardLogoHeight(zoom, slot, corner) * zoom;
+  // a dense card (a chart) at the full card's zoom, and sparse cards zoomed in further: all as tall as the corner logo
+  for (const zoom of [full, 1.6, 2.4, 3.28]) assert.ok(Math.abs(onScreen(zoom) - corner) < 1e-9, String(zoom));
+  // never taller than its slot: the overview shows it smaller, with the cards
+  assert.equal(cardLogoHeight(0.1, slot, corner), slot);
+});
+
+test('a smaller screen gives the inline logo a taller slot, so it stays the corner logo\'s size', ()=>{
+  const corner = 40, full = 0.8;           // a full card at about 1050 px wide
+  const slot = cardLogoSlot(full, corner);
+  assert.equal(slot, 50);
+  for (const zoom of [full, 1.2, 2]) assert.ok(Math.abs(cardLogoHeight(zoom, slot, corner) * zoom - corner) < 1e-9);
+  // nothing measured yet
+  assert.equal(cardLogoSlot(0, corner), 38);
+  assert.equal(cardLogoHeight(0, 38, corner), 38);
 });
