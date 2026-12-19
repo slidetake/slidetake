@@ -174,7 +174,7 @@ A comment in a slide picks one for that slide only:
 <!-- logo: /img/other.svg --> ← an image of its own
 ```
 
-Or put the logo inside the card, top right in its header row, beside the breadcrumb and title. The card keeps its full size, as it does with no logo, and a long title wraps short of the logo:
+Or put the logo inside the card, top right in its header row, beside the breadcrumb and title. The card keeps its full size, as it does with no logo, a long title wraps short of the logo, and the logo is the same size on every slide, however far the camera zooms in on a short one:
 
 ```md
 logo_position: inline              ← every slide, in the top block

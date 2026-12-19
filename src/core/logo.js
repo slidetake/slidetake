@@ -78,6 +78,19 @@ export function logoPlace(deckPosition, directive){
   return splitLogoDirective(directive).place || place(deckPosition) || 'corner';
 }
 
+/**
+ * How much an inline logo is scaled in its card so it shows at one size on screen, whatever the card's zoom. The
+ * logo is drawn for a full 16:9 card (the widest, at the smallest zoom); a card with less in it is zoomed in
+ * further, and its logo is drawn that much smaller, so both show it at the same size. Never larger than drawn: the
+ * room the title leaves it is for that size, and a deck pulled back to its overview shrinks it with the cards.
+ * @param {number} zoom the camera's zoom now @param {number} fullZoom the zoom a full card gets on this screen
+ * @returns {number}
+ */
+export function cardLogoScale(zoom, fullZoom){
+  if (!(zoom > 0) || !(fullZoom > 0)) return 1;
+  return Math.min(1, fullZoom / zoom);
+}
+
 /** A directive that names an image rather than a variant: a path or an address. @param {string} d */
 const isImage = d=>/[/.:]/.test(d);
 

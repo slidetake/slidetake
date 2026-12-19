@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {deckLogo, slideLogo, deckLogos, splitLogoDirective, logoPlace} from '../src/core/logo.js';
+import {deckLogo, slideLogo, deckLogos, splitLogoDirective, logoPlace, cardLogoScale} from '../src/core/logo.js';
 import {parseDeck} from '../src/core/parse.js';
 
 const logo = deckLogo({light: '/l.svg', dark: '/d.svg', variants: {url: {light: '/u-l.svg', dark: '/u-d.svg'}, mono: '/m.svg', Half: {dark: '/h-d.svg'}}});
@@ -77,4 +77,20 @@ test('a placement word picks no logo of its own: the deck\'s, or the variant bes
   assert.equal(slideLogo(logo, 'none inline'), null);
   assert.deepEqual(deckLogos(logo, ['inline', 'url corner', '/x.svg inline']).map(c=>c.key),
     ['main', 'variant:url', 'variant:mono', 'variant:half', 'src:/x.svg']);
+});
+
+test('an inline logo shows at one size on screen, on a sparse card and a dense one', ()=>{
+  const full = 1.216;   // a full 16:9 card at 1600×900
+  const onScreen = (/** @type {number} */ zoom)=>38 * cardLogoScale(zoom, full) * zoom;
+  // a dense card (a chart, a long table) at the full card's zoom: drawn as is
+  assert.equal(cardLogoScale(full, full), 1);
+  // a sparse card (a short table) zoomed in twice as far: drawn half as large, so the same on screen
+  assert.equal(cardLogoScale(full * 2, full), 0.5);
+  for (const zoom of [full, 1.6, 2.4, 3.5]) assert.ok(Math.abs(onScreen(zoom) - 38 * full) < 1e-9);
+  // never larger than drawn (the title's room is for that size): a taller card, the overview
+  assert.equal(cardLogoScale(0.9, full), 1);
+  assert.equal(cardLogoScale(0.1, full), 1);
+  // before any slide is aimed at
+  assert.equal(cardLogoScale(1.5, 0), 1);
+  assert.equal(cardLogoScale(0, 1.2), 1);
 });

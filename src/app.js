@@ -9,7 +9,7 @@ import SHORT_MD from '../examples/portrait.md';
 import SHOWCASE_MD from '../examples/showcase.md';
 import {slugify, escapeHtml, attrsOf, parseDuration, fmtTime, fmtLength} from './core/text.js';
 import {parseDeck as parseDeckCore, cameraDirective, mapDirective, settingsBlock} from './core/parse.js';
-import {deckLogo, slideLogo, deckLogos, logoPlace} from './core/logo.js';
+import {deckLogo, slideLogo, deckLogos, logoPlace, cardLogoScale} from './core/logo.js';
 import {CORNERS, clampPipSize, applyPreset, cameraPresets, stepsFor} from './core/steps.js';
 import {normalizeSource, shortLink} from './core/source.js';
 import {encodeDeck, decodeDeck, parseHash, deckHash} from './core/share.js';
@@ -72,6 +72,8 @@ let currentId = null;
 const LAYOUTS = ['focus', 'path', 'radial', 'tree'];
 let layoutMode = 'path';
 let presenting = false;
+// the zoom a full 16:9 card (9:16 in a portrait deck) gets in the safe area as it is now; set as a slide is aimed at
+let fullCardZoom = 0;
 let deck = {};           // settings from the deck's frontmatter: brand, logo, pip, pip_size, pip_shape, title
 // global camera switch (◉ Camera / C): when off, camera comments are ignored, camera-only steps are
 // skipped and slides get the whole screen, except a slide with the camera behind it, which keeps its layout over
@@ -190,7 +192,8 @@ function cardLogoHtml(n){
 function fitCardLogo(el){
   const box = el.querySelector(':scope > .card-logo');
   if (!box) return false;
-  const h = parseFloat(getComputedStyle(box).height) || 38;
+  // the room is for the logo at its largest, as drawn on a full card, so text never moves as the camera zooms
+  const h = 38;
   const w = Math.ceil(Math.max(0, ...[...box.querySelectorAll('img')].map(i=>i.naturalWidth && i.naturalHeight ? h * i.naturalWidth / i.naturalHeight : 0)));
   const v = (w || h * 4) + 'px';
   if (el.style.getPropertyValue('--card-logo-w') === v) return false;
@@ -1376,6 +1379,8 @@ function breadcrumbPath(id){
 function applyCamera(){
   const vw = stage.clientWidth, vh = stage.clientHeight;
   world.style.transform = 'translate('+vw/2+'px,'+vh/2+'px) scale('+cam.zoom+') translate('+(-cam.x)+'px,'+(-cam.y)+'px)';
+  // an inline logo keeps one size on screen as the camera zooms: the size it has on a full card
+  world.style.setProperty('--card-logo-scale', cardLogoScale(cam.zoom, fullCardZoom).toFixed(4));
   updateMinimapViewport();
 }
 
@@ -1458,6 +1463,7 @@ function focusOn(id, instant){
   const peers = order.filter(x=>sectionOf(x) === sec && !nodes.get(x).visual).map(x=>{ const m = nodes.get(x); return fitInSafe(m._w, m._h, slideFill).zoom; }).sort((a, b)=>a - b);
   const steady = peers.length ? peers[Math.floor((peers.length - 1) / 2)] : f.zoom;
   const zoom = Math.max(0.2, Math.min(5, f.zoom, steady));
+  fullCardZoom = Math.max(0.2, Math.min(5, isPortrait() ? fitInSafe(BLEED_H, 960, slideFill).zoom : fitInSafe(XWIDE_W, BLEED_H, slideFill).zoom));
   flyTo(Object.assign(aimAt(n.cx, n.cy, f, zoom), {zoom}), instant);
 }
 
